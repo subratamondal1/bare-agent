@@ -17,3 +17,9 @@ build/
 
 # OS
 .DS_Store
+
+# Studio (Next.js)
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo

@@ -1,0 +1,21 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+
+@theme {
+  /* Cool near-white canvas — productivity surface, not a warm cream. */
+  --color-canvas: #eaeef3;
+  --color-ink: #16181d;
+  --color-ink-soft: #4b5563;
+  --color-hairline: #d3d9e2;
+  --color-accent: #2563eb;
+  --color-accent-soft: #dbeafe;
+  --color-ok: #16a34a;
+  --color-err: #dc2626;
+  --color-code: #0e1116;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
