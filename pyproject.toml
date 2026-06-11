@@ -16,6 +16,13 @@ dependencies = [
     "python-dotenv>=1.0",     # load .env provider keys into the environment for LiteLLM
 ]
 
+[project.optional-dependencies]
+api = [
+    "fastapi>=0.115",          # the studio control plane (compile + SSE run)
+    "uvicorn[standard]>=0.32", # ASGI server (uvloop + httptools)
+    "httpx>=0.28",             # the http_get demo tool
+]
+
 [project.urls]
 Homepage = "https://github.com/subratamondal1/bare-agent"
 Repository = "https://github.com/subratamondal1/bare-agent"
