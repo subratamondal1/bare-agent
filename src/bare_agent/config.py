@@ -51,6 +51,19 @@ class Settings(BaseSettings):
     max_wallclock_s: float = Field(default=180.0, gt=0, description="Maximum wall-clock per run.")
     max_cost_usd: float = Field(default=0.50, gt=0, description="Hard cost cap per run in USD.")
 
+    use_queue: bool = Field(
+        default=False,
+        description="Run agents via a Redis job queue + worker pool (KEDA-scalable) instead of inline.",
+    )
+    redis_url: str = Field(
+        default="redis://localhost:6379/0",
+        description="Redis DSN for the run queue + event pub/sub.",
+    )
+    runs_queue_key: str = Field(
+        default="bare-agent:runs:pending",
+        description="Redis list the API LPUSHes runs to and KEDA scales the worker on.",
+    )
+
     log_level: str = Field(default="INFO", description="structlog/stdlib level.")
     log_json: bool = Field(default=False, description="Emit JSON logs.")
 

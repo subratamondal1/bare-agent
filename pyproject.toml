@@ -21,6 +21,7 @@ api = [
     "fastapi>=0.115",          # the studio control plane (compile + SSE run)
     "uvicorn[standard]>=0.32", # ASGI server (uvloop + httptools)
     "httpx>=0.28",             # the http_get demo tool
+    "redis>=5",                # the run queue + event pub/sub (queue mode)
 ]
 
 [project.urls]
@@ -33,6 +34,7 @@ dev = [
     "ty>=0.0.1a1",       # Astral type checker (NEVER mypy/pyright)
     "pytest>=8.3",
     "pytest-asyncio>=0.25",
+    "fakeredis>=2",      # in-process Redis for the queue-path test (no daemon needed)
 ]
 
 [build-system]
