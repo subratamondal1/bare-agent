@@ -4,7 +4,21 @@
 
 ## What this is
 
-**bare-agent** — a framework-free agent runtime: a small library (the agent loop + tool registry + 3-axis budget + a LiteLLM gateway) you *import and call*. The productized, generalized form of the runtime in [Argus](https://github.com/subratamondal1/argus).
+**bare-agent** — a framework-free agent runtime: a small library (the agent loop + tool registry + 3-axis budget + a LiteLLM gateway) you *import and call*. The productized, generalized form of the runtime in [Argus](https://github.com/subratamondal1/argus). On top of the library sits an optional **visual studio** (build agent chains on a canvas, run them live, **eject to plain Python** with zero `bare_agent` dependency).
+
+## Repo layout (monorepo — one git repo, like Argus's `frontend/`)
+
+- **`src/bare_agent/`** — the library. The whole product. `loop.py` · `registry.py` · `llm.py` · `budget.py` · `events.py` · `config.py` · `logging.py`.
+- **`apps/api/`** — the studio control plane (FastAPI). Compiles a canvas graph to a chain (`graph.py` `resolve_chain`), runs it and streams SSE (`runner.py`), ejects it to a standalone script (`eject.py`), and the queue worker (`queue.py` + `worker.py`).
+- **`apps/studio/`** — the visual builder (Next.js + React Flow). Its own toolchain — see `apps/studio/AGENTS.md`.
+- **`k8s/`** — inline deploy (api + studio) and the KEDA worker plane (redis + worker).
+
+## Two run architectures (both real, picked by `BARE_AGENT_USE_QUEUE`)
+
+- **Inline (default):** `/api/run` executes the chain on the request and streams SSE.
+- **Queue worker plane:** the API LPUSHes the run to a Redis list; worker pods BRPOP and run it; **KEDA scales workers 0→N→0** on queue depth (the same shape as Argus's searcher fan-out). bare-agent's queue is a plain Redis list, so KEDA reads `LLEN` directly — no side-marker list.
+
+**Multi-agent chains:** a graph may hold many agent nodes wired agent→agent. `resolve_chain` topologically orders them (rejects cycles — loops are a later layer); each agent's answer feeds the next as its input. Inline, queue, and eject all run the same chain.
 
 ## ⭐ THE INVARIANT (the reason this project exists)
 
@@ -57,10 +71,14 @@ Python 3.12+ · `litellm` · Pydantic v2 · `pydantic-settings` · `structlog` �
 make ci          # lock-check → sync → format-check → lint → compile → test  (run before every push)
 make test        # pytest
 make demo        # run examples/quickstart.py (needs local Ollama, or set BARE_AGENT_MODEL)
+make api         # the studio control plane on :8000
+make web         # backend (:8000) + studio (:3000) together
+make up / down   # the Docker stack (api + studio; Ollama stays on the host)
+make queue-up    # Docker stack WITH the KEDA-shaped worker plane (+ redis + worker)
 make help        # all targets
 ```
 
-After every change, run `make ci` locally before claiming done.
+After every Python change, run `make ci` locally before claiming done. After a studio change, `cd apps/studio && bun run build` (TypeScript + Biome) — see `apps/studio/AGENTS.md`.
 
 ## Commit discipline
 
