@@ -14,7 +14,15 @@ from pydantic import BaseModel, Field
 from apps.api.catalog import build_registry, catalog_listing
 from apps.api.eject import eject
 from apps.api.graph import GraphSpec, ResolvedFlow, resolve
-from bare_agent import AgentEvent, AgentLoop, AgentResult, Budget, LLMClient, get_logger
+from bare_agent import (
+    AgentEvent,
+    AgentLoop,
+    AgentResult,
+    Budget,
+    LLMClient,
+    get_logger,
+    get_settings,
+)
 
 log = get_logger(__name__)
 
@@ -62,7 +70,7 @@ def _build_agent(flow: ResolvedFlow) -> AgentLoop:
     llm: LLMClient = LLMClient(
         model=flow.agent.model,
         timeout_s=180.0,
-        api_base="http://localhost:11434" if is_local else None,
+        api_base=get_settings().ollama_base_url if is_local else None,
     )
     budget: Budget = Budget(
         max_turns=flow.agent.max_turns,
