@@ -32,5 +32,8 @@ api:            ## Run the studio control plane on :8000 (needs the api extra)
 demo:           ## Run the quickstart agent (needs a local Ollama, or set BARE_AGENT_MODEL)
 	uv run python examples/quickstart.py
 
+studio:         ## Run the visual studio on :3000 (needs bun; run make api in another shell)
+	cd apps/studio && bun install && bun dev
+
 help:           ## Show targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-14s %s\n", $$1, $$2}'

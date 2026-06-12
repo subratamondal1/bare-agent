@@ -56,6 +56,21 @@ ollama pull qwen3        # one-time (qwen3:30b-a3b-thinking on a 32GB Mac)
 make demo                # or: uv run python examples/quickstart.py
 ```
 
+## The studio — build visually, then take the code
+
+```bash
+make api      # FastAPI control plane on :8000 (compile + SSE run)
+make studio   # Next.js studio on :3000
+```
+
+Open `http://localhost:3000/studio`: wire catalog tools onto the agent on a React Flow canvas, pick a model (local qwen3 at $0 or your frontier key), and **Run** — turns, tool calls and tokens stream live over SSE. **Eject to Python** compiles the graph to a self-contained `agent.py` that runs with zero `bare_agent` dependency:
+
+```bash
+uv run --with litellm --with pydantic agent.py "your question"
+```
+
+The graph is a convenience, never a cage.
+
 ## The 8 primitives (each usable on its own — not a god-object)
 
 | # | Primitive | Where |
