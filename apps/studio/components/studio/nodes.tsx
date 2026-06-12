@@ -5,9 +5,11 @@ import { Bot, CircleDot, Wrench } from "lucide-react";
 import type { AgentData, IOData, ToolData } from "@/lib/graph";
 
 export function AgentNode({ data }: NodeProps) {
-  const agent = data as AgentData;
+  const agent = data as AgentData & { selected?: boolean };
   return (
-    <div className="w-60 rounded-xl border-2 border-ink bg-white shadow-[4px_4px_0_rgba(22,24,29,0.85)]">
+    <div
+      className={`w-60 rounded-xl border-2 bg-white shadow-[4px_4px_0_rgba(22,24,29,0.85)] transition-colors ${agent.selected ? "border-accent ring-2 ring-accent/30" : "border-ink"}`}
+    >
       <Handle type="target" position={Position.Left} />
       <div className="flex items-center gap-2 border-b border-hairline px-3 py-2">
         <Bot size={15} className="text-accent" />

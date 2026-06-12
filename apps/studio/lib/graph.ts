@@ -24,15 +24,21 @@ export type StudioNode = Node<AgentData | ToolData | IOData>;
 
 export type CatalogTool = { toolId: string; summary: string; description: string };
 
+export type StepResult = {
+  answer: string;
+  stopReason: string;
+  turns: number;
+  tokens: number;
+  costUsd: number;
+};
+
 export type RunEvent =
-  | { kind: "start"; data: { model: string; tools: string[] } }
+  | { kind: "agent_start"; data: { index: number; label: string; model: string } }
   | { kind: "turn"; data: { n: number; tool_calls: number; cost_usd: number } }
   | { kind: "tool_call"; data: { name: string; ok: boolean } }
   | { kind: "token"; data: { text: string } }
-  | {
-      kind: "result";
-      data: { answer: string; stopReason: string; turns: number; tokens: number; costUsd: number };
-    }
+  | { kind: "agent_result"; data: { index: number } & StepResult }
+  | { kind: "result"; data: StepResult }
   | { kind: "error"; data: { message: string } };
 
 export const MODEL_PRESETS: { id: string; label: string; local: boolean }[] = [
@@ -56,17 +62,50 @@ export const DEFAULT_AGENT: AgentData = {
 
 export function initialNodes(): StudioNode[] {
   return [
-    { id: "in", type: "io", position: { x: 40, y: 170 }, data: { label: "Input" } },
-    { id: "agent", type: "agent", position: { x: 240, y: 120 }, data: { ...DEFAULT_AGENT } },
-    { id: "out", type: "io", position: { x: 560, y: 170 }, data: { label: "Output" } },
+    { id: "in", type: "io", position: { x: 40, y: 180 }, data: { label: "Input" } },
+    {
+      id: "agent-1",
+      type: "agent",
+      position: { x: 220, y: 130 },
+      data: { ...DEFAULT_AGENT, label: "Agent 1" },
+    },
+    { id: "out", type: "io", position: { x: 560, y: 180 }, data: { label: "Output" } },
   ];
 }
 
 export function initialEdges(): Edge[] {
   return [
-    { id: "e-in", source: "in", target: "agent", animated: true },
-    { id: "e-out", source: "agent", target: "out", animated: true },
+    { id: "e-in", source: "in", target: "agent-1", animated: true },
+    { id: "e-agent-1-out", source: "agent-1", target: "out", animated: true },
   ];
+}
+
+export function agentIdsInOrder(nodes: StudioNode[]): string[] {
+  return nodes.filter((n) => n.type === "agent").map((n) => n.id);
+}
+
+export function nextAgentNumber(nodes: StudioNode[]): number {
+  const used: number[] = agentIdsInOrder(nodes).map((id) => Number(id.split("-")[1]) || 0);
+  return Math.max(0, ...used) + 1;
+}
+
+/** Rebuild the structural spine in→a1→a2→…→aN→out, preserving tool→agent edges. */
+export function chainEdges(agentIds: string[], toolEdges: Edge[]): Edge[] {
+  const spine: Edge[] = [];
+  if (agentIds.length > 0) {
+    spine.push({ id: "e-in", source: "in", target: agentIds[0], animated: true });
+    for (let i = 0; i < agentIds.length - 1; i += 1) {
+      spine.push({
+        id: `e-${agentIds[i]}-${agentIds[i + 1]}`,
+        source: agentIds[i],
+        target: agentIds[i + 1],
+        animated: true,
+      });
+    }
+    const last: string = agentIds[agentIds.length - 1];
+    spine.push({ id: `e-${last}-out`, source: last, target: "out", animated: true });
+  }
+  return [...spine, ...toolEdges];
 }
 
 export function toGraphSpec(name: string, nodes: StudioNode[], edges: Edge[]) {
