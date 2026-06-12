@@ -1,10 +1,4 @@
-"""The builtin demo-tool catalog: safe, dependency-light tools the studio offers.
-
-Each entry registers into a FRESH ToolRegistry per run (no shared mutable state
-across requests). The catalog also carries the tool's SOURCE SNIPPET so the
-eject artifact can inline it — the generated agent.py owns its tools the same
-way it owns its loop.
-"""
+"""Builtin demo-tool catalog; registers into a fresh ToolRegistry per run."""
 
 from __future__ import annotations
 
@@ -18,8 +12,6 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from bare_agent import ToolRegistry
-
-# ─── calculator ──────────────────────────────────────────────────────────────
 
 _BIN_OPS: dict[type[ast.operator], Callable[[float, float], float]] = {
     ast.Add: operator.add,
@@ -37,7 +29,6 @@ _UNARY_OPS: dict[type[ast.unaryop], Callable[[float], float]] = {
 
 
 def _safe_eval(node: ast.expr) -> float:
-    """AST-walk arithmetic only — no names, no calls, no attribute access."""
     if isinstance(node, ast.Constant) and isinstance(node.value, int | float):
         return float(node.value)
     if isinstance(node, ast.BinOp) and type(node.op) in _BIN_OPS:
@@ -61,9 +52,6 @@ async def calculator(args: CalculatorArgs) -> float:
     return _safe_eval(tree.body)
 
 
-# ─── current_time ────────────────────────────────────────────────────────────
-
-
 class CurrentTimeArgs(BaseModel):
     timezone_note: str = Field(
         default="UTC", description="informational only; the result is always UTC"
@@ -75,25 +63,19 @@ async def current_time(args: CurrentTimeArgs) -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-# ─── http_get ────────────────────────────────────────────────────────────────
-
-
 class HttpGetArgs(BaseModel):
     url: str = Field(description="http(s) URL to fetch")
 
 
 async def http_get(args: HttpGetArgs) -> str:
     """Fetch a URL over HTTP GET and return the first 4000 characters of the body."""
-    import httpx  # lazy: only the api extra ships httpx
+    import httpx
 
     if not args.url.startswith(("http://", "https://")):
         raise ValueError("only http(s) URLs are allowed")
     async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
         response: httpx.Response = await client.get(args.url)
         return response.text[:4000]
-
-
-# ─── the catalog ─────────────────────────────────────────────────────────────
 
 
 @dataclass(frozen=True)
@@ -127,7 +109,6 @@ CATALOG: dict[str, CatalogEntry] = {
 
 
 def build_registry(tool_ids: list[str]) -> ToolRegistry:
-    """A FRESH registry per run, holding exactly the graph's connected tools."""
     registry: ToolRegistry = ToolRegistry()
     for tool_id in tool_ids:
         entry: CatalogEntry | None = CATALOG.get(tool_id)

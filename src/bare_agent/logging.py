@@ -1,7 +1,4 @@
-"""Primitive ⑦ (part): structured logging via structlog — console in dev, JSON in prod.
-
-NEVER use print(); call get_logger(__name__) and emit key=value events.
-"""
+"""Structured logging via structlog: console for dev, JSON for prod."""
 
 from __future__ import annotations
 

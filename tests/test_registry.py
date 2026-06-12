@@ -6,10 +6,6 @@ from pydantic import BaseModel, Field
 from bare_agent import Permission, ToolCall, ToolRegistry, ToolResult
 
 
-# Tool arg-models live at MODULE level — the real usage pattern. (Under
-# `from __future__ import annotations`, get_type_hints resolves a tool's arg
-# annotation against the module globals, so a function-local model wouldn't
-# resolve. That's idiomatic anyway: you define tools at module scope.)
 class EchoArgs(BaseModel):
     text: str = Field(description="text to echo")
 
@@ -97,7 +93,7 @@ async def test_ask_permission_consults_approver() -> None:
         return args.x
 
     denied: ToolResult = await reg.dispatch(ToolCall(name="maybe", arguments={"x": 5}))
-    assert not denied.ok  # no approver -> denied
+    assert not denied.ok
 
     async def approve(call: ToolCall) -> bool:
         return True

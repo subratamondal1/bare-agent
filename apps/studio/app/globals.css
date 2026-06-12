@@ -2,7 +2,6 @@
 @import "@xyflow/react/dist/style.css";
 
 @theme {
-  /* Cool near-white canvas — productivity surface, not a warm cream. */
   --color-canvas: #eaeef3;
   --color-ink: #16181d;
   --color-ink-soft: #4b5563;

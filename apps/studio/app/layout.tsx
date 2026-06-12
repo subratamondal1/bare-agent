@@ -3,7 +3,6 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 
-// Self-hosted at build time — zero CLS, no third-party font request.
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
 
@@ -46,7 +45,6 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-// JSON-LD: tells search engines this is open-source software, not a content page.
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",

@@ -1,9 +1,4 @@
-"""The graph spec: what the studio canvas serializes and the control plane compiles.
-
-A flow is nodes + edges. v1 has exactly one agent node; tool nodes connected to
-it become the agent's registry. The spec is deliberately tiny — the graph is a
-CONVENIENCE over the runtime, never a second runtime.
-"""
+"""Graph spec: the studio canvas serialization the control plane compiles."""
 
 from __future__ import annotations
 
@@ -13,16 +8,12 @@ from pydantic import BaseModel, Field
 
 
 class AgentNodeData(BaseModel):
-    label: str = Field(default="Agent", description="display name on the canvas")
+    label: str = Field(default="Agent")
     system_prompt: str = Field(
         default="You are a precise assistant. Use tools when they help.",
         alias="systemPrompt",
-        description="the agent's system prompt",
     )
-    model: str = Field(
-        default="ollama_chat/qwen3",
-        description="LiteLLM model id — local Ollama or any frontier provider",
-    )
+    model: str = Field(default="ollama_chat/qwen3")
     max_turns: int = Field(default=8, alias="maxTurns", gt=0)
     max_tokens: int = Field(default=120_000, alias="maxTokens", gt=0)
     max_wallclock_s: float = Field(default=180.0, alias="maxWallclockS", gt=0)
@@ -32,7 +23,7 @@ class AgentNodeData(BaseModel):
 
 
 class ToolNodeData(BaseModel):
-    tool_id: str = Field(alias="toolId", description="id from the builtin tool catalog")
+    tool_id: str = Field(alias="toolId")
 
     model_config = {"populate_by_name": True}
 
@@ -56,20 +47,12 @@ class GraphSpec(BaseModel):
 
 
 class ResolvedFlow(BaseModel):
-    """The compiled view of a graph: one agent config + its connected tool ids."""
-
     name: str
     agent: AgentNodeData
     tool_ids: list[str]
 
 
 def resolve(spec: GraphSpec) -> ResolvedFlow:
-    """Validate the graph and reduce it to (agent config, connected tools).
-
-    Tool nodes count only when an edge connects them to the agent node —
-    a dangling tool on the canvas is visible but inert, exactly like code
-    you wrote but never wired in.
-    """
     agents: list[GraphNode] = [n for n in spec.nodes if n.type == "agent"]
     if len(agents) != 1:
         raise ValueError(f"a flow needs exactly one agent node, found {len(agents)}")

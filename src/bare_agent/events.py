@@ -1,11 +1,4 @@
-"""A lightweight event stream for surfacing agent progress to a UI.
-
-The loop takes an optional EventSink and calls emit() at milestones (turn,
-token, tool_call). When the sink is None — the plain library path — emit() is a
-no-op, so the core behaves identically with zero UI coupling. A web layer (the
-studio in apps/) passes a sink that pushes onto a queue and relays each event
-over Server-Sent Events. This is the seam, and nothing more.
-"""
+"""Optional event stream for surfacing agent progress to a UI."""
 
 from __future__ import annotations
 

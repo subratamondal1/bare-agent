@@ -1,9 +1,6 @@
 import { ArrowRight, Cpu, Eye, GitFork, Lock, Terminal, Zap } from "lucide-react";
 import Link from "next/link";
 
-// The landing page is a SERVER component — zero client JS, statically generated,
-// instant LCP. The studio (the interactive part) lives behind /studio.
-
 const QUICKSTART = `from bare_agent import AgentLoop, Budget, LLMClient, ToolRegistry, get_settings
 
 registry = ToolRegistry()
@@ -24,12 +21,37 @@ result = await agent.run("What is 17 + 25, then add 100?")
 print(result.answer)                  # -> "142"`;
 
 const PRIMITIVES: { icon: typeof Eye; name: string; blurb: string }[] = [
-  { icon: Terminal, name: "Tool registry", blurb: "@tool → JSON-schema → permission-gated dispatch. A tool exception never crashes the loop." },
-  { icon: Eye, name: "The loop", blurb: "A stateless reducer over an explicit messages list. Every prompt in plain sight." },
-  { icon: Lock, name: "Budget", blurb: "Turns × tokens × wall-clock × cost. The run stops on the first axis to trip." },
-  { icon: Zap, name: "LLM gateway", blurb: "One LiteLLM seam: local Ollama or any frontier key. Retries + fallbacks built in." },
-  { icon: Cpu, name: "Events", blurb: "An optional EventSink streams turns, tool calls and tokens to any UI over SSE." },
-  { icon: GitFork, name: "Eject", blurb: "The studio compiles your graph to plain Python with zero bare-agent dependency." },
+  {
+    icon: Terminal,
+    name: "Tool registry",
+    blurb:
+      "@tool → JSON-schema → permission-gated dispatch. A tool exception never crashes the loop.",
+  },
+  {
+    icon: Eye,
+    name: "The loop",
+    blurb: "A stateless reducer over an explicit messages list. Every prompt in plain sight.",
+  },
+  {
+    icon: Lock,
+    name: "Budget",
+    blurb: "Turns × tokens × wall-clock × cost. The run stops on the first axis to trip.",
+  },
+  {
+    icon: Zap,
+    name: "LLM gateway",
+    blurb: "One LiteLLM seam: local Ollama or any frontier key. Retries + fallbacks built in.",
+  },
+  {
+    icon: Cpu,
+    name: "Events",
+    blurb: "An optional EventSink streams turns, tool calls and tokens to any UI over SSE.",
+  },
+  {
+    icon: GitFork,
+    name: "Eject",
+    blurb: "The studio compiles your graph to plain Python with zero bare-agent dependency.",
+  },
 ];
 
 export default function Home() {
@@ -46,9 +68,10 @@ export default function Home() {
         </h1>
         <p className="mb-8 max-w-2xl text-lg text-ink-soft">
           bare-agent is a small library — the agent loop, a tool registry, a hard budget, one LLM
-          seam — that you import and call. You own <code className="font-[family-name:var(--font-mono)] text-base">main()</code>.
-          No hidden DAG executor, no god-object, no framework session. Runs fully local on Ollama
-          at $0, or with any frontier model on your own key.
+          seam — that you import and call. You own{" "}
+          <code className="font-[family-name:var(--font-mono)] text-base">main()</code>. No hidden
+          DAG executor, no god-object, no framework session. Runs fully local on Ollama at $0, or
+          with any frontier model on your own key.
         </p>
         <div className="flex flex-wrap gap-3">
           <Link
@@ -100,8 +123,8 @@ export default function Home() {
       <section className="mb-20 rounded-2xl border border-hairline bg-white p-8">
         <h2 className="mb-2 text-2xl font-bold">Local-first. Frontier-ready.</h2>
         <p className="mb-4 max-w-2xl text-ink-soft">
-          The default model is a local Ollama checkpoint: zero cost, no API key, and your data
-          never leaves the machine. Want frontier quality? Set one env var and export your key —
+          The default model is a local Ollama checkpoint: zero cost, no API key, and your data never
+          leaves the machine. Want frontier quality? Set one env var and export your key —
           Anthropic, OpenAI, Gemini, anything LiteLLM speaks. Same loop, your choice, no lock-in.
         </p>
         <pre className="overflow-x-auto rounded-lg bg-code p-4 text-sm text-slate-200 font-[family-name:var(--font-mono)]">

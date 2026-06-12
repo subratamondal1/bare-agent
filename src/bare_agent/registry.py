@@ -1,14 +1,4 @@
-"""Primitive ① + ⑥: a self-registering tool registry with permission gating.
-
-A function becomes a tool by `@registry.tool()`. Its single Pydantic-model
-argument becomes the JSON schema the LLM sees; its docstring becomes the tool
-description. `dispatch()` validates arguments, runs the permission gate
-(allow / ask / deny — an `Approver` is asked on `ask`), and never lets a tool
-exception escape: every failure comes back as a typed `ToolResult(ok=False)`,
-so one bad tool call can't crash the loop.
-
-This is a LIBRARY: you call `registry.dispatch(...)`. Nothing calls you.
-"""
+"""Self-registering tool registry with permission gating and async dispatch."""
 
 from __future__ import annotations
 
@@ -47,7 +37,6 @@ class ToolResult:
     error: str | None = None
 
 
-# An Approver is asked before an ASK-gated tool runs; return True to allow.
 Approver = Callable[[ToolCall], Awaitable[bool]]
 
 
@@ -136,7 +125,7 @@ class ToolRegistry:
 
         try:
             content: Any = await tool.func(args)
-        except Exception as error:  # a tool must never crash the loop
+        except Exception as error:
             return ToolResult(call.name, ok=False, error=f"{type(error).__name__}: {error}")
 
         return ToolResult(call.name, ok=True, content=content)

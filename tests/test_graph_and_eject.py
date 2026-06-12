@@ -1,5 +1,4 @@
-"""Graph resolution + the eject compiler. The load-bearing assertion: the
-generated agent.py must itself compile — the eject promise, machine-checked."""
+"""Graph resolution + the eject compiler; the generated artifact must compile."""
 
 from __future__ import annotations
 
@@ -33,7 +32,6 @@ def _spec(*, with_tools: bool = True) -> GraphSpec:
 
 def test_resolve_collects_connected_tools_only() -> None:
     spec: GraphSpec = _spec()
-    # a dangling tool (no edge) must be ignored
     spec.nodes.append(GraphNode(id="t3", type="tool", data={"toolId": "http_get"}))
     flow: ResolvedFlow = resolve(spec)
     assert flow.tool_ids == ["calculator", "current_time"]
@@ -64,14 +62,13 @@ def test_catalog_listing_shapes() -> None:
 def test_eject_generates_code_that_compiles() -> None:
     flow: ResolvedFlow = resolve(_spec())
     code: str = eject(flow)
-    # the promise, machine-checked: the artifact is valid standalone Python
     compile(code, "agent.py", "exec")
     assert "import litellm" in code
-    assert "bare_agent" not in code  # ZERO bare-agent dependency
-    assert "async def calculator" in code  # tools inlined from live sources
+    assert "bare_agent" not in code
+    assert "async def calculator" in code
     assert "async def current_time" in code
     assert "ollama_chat/qwen3" in code
-    assert "http://localhost:11434" in code  # local model gets its api_base
+    assert "http://localhost:11434" in code
 
 
 def test_eject_without_tools_compiles_too() -> None:

@@ -1,13 +1,4 @@
-"""bare-agent — a framework-free agent runtime you can read, run, and leave.
-
-A small library (the agent loop + tool registry + budget + LiteLLM gateway) you
-import and call. You own main(); nothing calls you. Runs fully local on Ollama
-at $0, or point it at any frontier model — same code.
-
-    from bare_agent import AgentLoop, Budget, LLMClient, ToolRegistry, get_settings
-
-See examples/quickstart.py for a complete agent in ~30 lines.
-"""
+"""bare-agent: a framework-free agent runtime. Own the loop, not the framework."""
 
 from __future__ import annotations
 

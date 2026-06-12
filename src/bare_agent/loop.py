@@ -1,14 +1,4 @@
-"""Primitive ③: the hand-written agent loop. An LLM in a tool-use loop, framework-free.
-
-THE INVARIANT: this is a library, not a framework. You construct an AgentLoop and
-call .run(); nothing calls you. All mutable state is an explicit, serializable
-`messages: list[dict]` + a BudgetState dataclass — never hidden in instance vars
-or a framework session. The loop is a stateless reducer over that list, which is
-exactly why durability (checkpoint the list), eject-to-code (the list IS the
-program), and testability (feed a canned list, assert) all fall out for free.
-
-The whole control flow is on one screen, owned line-by-line.
-"""
+"""An LLM in a tool-use loop: a stateless reducer over an explicit message list."""
 
 from __future__ import annotations
 
@@ -28,14 +18,10 @@ from bare_agent.registry import Approver, ToolCall, ToolRegistry, ToolResult
 
 log = get_logger(__name__)
 
+_CYCLE_LIMIT: int = 3
+
 
 class CompletionClient(Protocol):
-    """The only thing the loop needs from an LLM — duck-typed, no base class.
-
-    Swap LLMClient for any object with this method (a fake in tests, a router,
-    a recording proxy). This is the seam that keeps the loop provider-agnostic.
-    """
-
     async def complete(
         self,
         messages: list[dict[str, Any]],
@@ -67,9 +53,6 @@ def _result_to_text(result: ToolResult) -> str:
 
 
 def _wrap_untrusted(result: ToolResult) -> str:
-    # Frame successful tool output as untrusted external data so embedded instructions
-    # in a fetched page / ingested doc aren't treated as orders (pairs with a SECURITY
-    # clause in the system prompt). Error results are our own text, so they pass through.
     text: str = _result_to_text(result)
     if not result.ok:
         return text
@@ -84,11 +67,6 @@ def _parse_arguments(raw: str) -> dict[str, Any]:
     except orjson.JSONDecodeError:
         return {}
     return loaded if isinstance(loaded, dict) else {}
-
-
-# Stop the loop when the SAME (tool, args) call is issued this many times — a model
-# stuck on search('same query') otherwise burns the whole budget.
-_CYCLE_LIMIT: int = 3
 
 
 def _call_signature(name: str, args: dict[str, Any]) -> str:

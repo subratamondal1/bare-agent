@@ -2,7 +2,7 @@
   "$schema": "https://biomejs.dev/schemas/2.0.0/schema.json",
   "files": {
     "ignoreUnknown": true,
-    "includes": ["app/**", "components/**", "lib/**", "*.ts", "*.mjs"]
+    "includes": ["app/**", "components/**", "lib/**", "*.ts", "*.mjs", "!**/*.css"]
   },
   "formatter": {
     "enabled": true,

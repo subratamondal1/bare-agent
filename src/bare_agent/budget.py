@@ -1,9 +1,4 @@
-"""Primitive ③ (part): the three-axis budget + hard cost cap for one agent run.
-
-A run stops on the FIRST axis to trip — turns, tokens, wall-clock, or cost.
-The state is a plain serializable dataclass so it checkpoints with the message
-list (see loop.py): durability falls out for free.
-"""
+"""Three-axis budget and hard cost cap for a single agent run."""
 
 from __future__ import annotations
 
@@ -28,7 +23,6 @@ class Budget:
 
     @classmethod
     def from_settings(cls, settings: object) -> Budget:
-        """Build a Budget from a Settings-like object (duck-typed, no import cycle)."""
         return cls(
             max_turns=getattr(settings, "max_turns"),  # noqa: B009
             max_tokens=getattr(settings, "max_tokens"),  # noqa: B009

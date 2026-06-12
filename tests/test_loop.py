@@ -1,5 +1,4 @@
-"""The loop runs against a FAKE CompletionClient — zero network. This is the
-stateless-reducer payoff: feed canned responses, assert the transcript."""
+"""AgentLoop against a scripted CompletionClient; no network."""
 
 from __future__ import annotations
 
@@ -11,15 +10,13 @@ from bare_agent import AgentLoop, AgentResult, Budget, LLMResponse, ToolRegistry
 from bare_agent.llm import TokenSink, ToolCallRequest
 
 
-# Module-level so get_type_hints resolves it for the @tool annotation (see test_registry).
 class AddArgs(BaseModel):
     a: int = Field(description="a")
     b: int = Field(description="b")
 
 
 class FakeLLM:
-    """A scripted CompletionClient (duck-types the Protocol). Returns canned
-    LLMResponses in order; repeats the last once the script is exhausted."""
+    """Returns scripted LLMResponses in order; repeats the last when exhausted."""
 
     def __init__(self, script: list[LLMResponse]) -> None:
         self._script: list[LLMResponse] = script
@@ -91,7 +88,6 @@ async def test_calls_tool_then_answers() -> None:
     tool_messages: list[dict[str, Any]] = [m for m in result.transcript if m.get("role") == "tool"]
     assert len(tool_messages) == 1
     assert "42" in tool_messages[0]["content"]
-    # successful tool output is framed as untrusted external data (injection containment)
     assert "<untrusted_tool_output>" in tool_messages[0]["content"]
 
 
@@ -109,8 +105,6 @@ async def test_immediate_answer_no_tools() -> None:
 
 
 async def test_budget_stops_the_loop_on_turns() -> None:
-    # The model keeps calling a (nonexistent) tool with DIFFERENT args each turn,
-    # so the cycle detector never fires and the turn cap is what stops it.
     script: list[LLMResponse] = [
         _tool_call("noop", f'{{"i": {n}}}', call_id=str(n)) for n in range(6)
     ]
@@ -126,7 +120,6 @@ async def test_budget_stops_the_loop_on_turns() -> None:
 
 
 async def test_repeated_identical_call_trips_cycle_guard() -> None:
-    # Same (tool, args) three times -> cycle stop, even with turns left.
     script: list[LLMResponse] = [_tool_call("noop", '{"q": "same"}') for _ in range(5)]
     agent: AgentLoop = AgentLoop(
         registry=ToolRegistry(),

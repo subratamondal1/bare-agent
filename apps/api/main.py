@@ -1,12 +1,4 @@
-"""The bare-agent studio control plane: compile a graph, run it, stream events.
-
-Three endpoints, no framework on top of the runtime:
-  GET  /api/tools         — the builtin tool catalog
-  POST /api/compile       — graph JSON → the self-contained agent.py (eject)
-  POST /api/run           — graph JSON + input → SSE stream of live agent events
-
-Run it:  make api   (= uv run uvicorn apps.api.main:app --port 8000)
-"""
+"""Studio control plane. Run: make api (= uv run uvicorn apps.api.main:app --port 8000)."""
 
 from __future__ import annotations
 
@@ -111,7 +103,7 @@ async def _event_stream(flow: ResolvedFlow, user_input: str) -> AsyncIterator[st
                 yield _sse(event.kind, event.data)
                 continue
             get.cancel()
-            while not queue.empty():  # drain events emitted in the final turn
+            while not queue.empty():
                 event = queue.get_nowait()
                 yield _sse(event.kind, event.data)
             error: BaseException | None = task.exception()
@@ -132,7 +124,7 @@ async def _event_stream(flow: ResolvedFlow, user_input: str) -> AsyncIterator[st
                 )
             break
     finally:
-        if not task.done():  # client disconnected mid-run — stop generating
+        if not task.done():
             task.cancel()
 
 
