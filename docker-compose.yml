@@ -1,5 +1,9 @@
 # Run the whole studio in containers: make up (build + start), make down (stop).
 # Ollama stays on the host — the api reaches it via host.docker.internal.
+#
+# Inline by default. To exercise the KEDA worker plane locally:
+#   BARE_AGENT_USE_QUEUE=true docker compose --profile queue up --build
+# which adds redis + a worker and routes runs through the queue.
 services:
   api:
     build:
@@ -9,11 +13,42 @@ services:
       - "8000:8000"
     environment:
       BARE_AGENT_OLLAMA_BASE_URL: http://host.docker.internal:11434
+      BARE_AGENT_USE_QUEUE: ${BARE_AGENT_USE_QUEUE:-false}
+      BARE_AGENT_REDIS_URL: redis://redis:6379/0
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["--save", "", "--appendonly", "no", "--maxmemory", "256mb"]
+    profiles: ["queue"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["python", "-m", "apps.api.worker"]
+    profiles: ["queue"]
+    environment:
+      BARE_AGENT_USE_QUEUE: "true"
+      BARE_AGENT_REDIS_URL: redis://redis:6379/0
+      BARE_AGENT_OLLAMA_BASE_URL: http://host.docker.internal:11434
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      redis:
+        condition: service_healthy
 
   studio:
     build:

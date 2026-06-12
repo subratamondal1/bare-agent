@@ -1,4 +1,4 @@
-.PHONY: ci sync lint format format-check typecheck test compile demo web api studio up down help
+.PHONY: ci sync lint format format-check typecheck test compile demo web api studio worker queue-up queue-down up down help
 
 ci: sync lock-check format-check lint compile test   ## Full quality gate (run before every push)
 
@@ -37,6 +37,15 @@ studio:         ## Run the visual studio on :3000 (needs bun; run make api in an
 
 web:            ## Run backend (:8000) + studio (:3000) together; Ctrl-C stops both
 	bash scripts/web.sh
+
+worker:         ## Run one queue worker locally (needs Redis on BARE_AGENT_REDIS_URL)
+	BARE_AGENT_USE_QUEUE=true uv run python -m apps.api.worker
+
+queue-up:       ## Docker stack WITH the KEDA-shaped worker plane (api + studio + redis + worker)
+	BARE_AGENT_USE_QUEUE=true docker compose --profile queue up --build -d
+
+queue-down:     ## Stop the queue-mode Docker stack
+	docker compose --profile queue down
 
 up:             ## Run the whole stack in Docker (api + studio; Ollama stays on the host)
 	docker compose up --build -d
