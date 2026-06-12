@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@xyflow/react/dist/style.css";
+@plugin "@tailwindcss/typography";
 
 @theme {
   --color-canvas: #eaeef3;

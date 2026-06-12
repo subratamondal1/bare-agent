@@ -24,6 +24,7 @@ import {
   toGraphSpec,
 } from "@/lib/graph";
 import { streamRun } from "@/lib/sse";
+import { Markdown } from "./Markdown";
 import { nodeTypes } from "./nodes";
 
 type RunState = "idle" | "running";
@@ -374,12 +375,12 @@ export default function Studio() {
                 {row.type === "error" && <p className="text-err">{row.message}</p>}
               </div>
             ))}
-            {streamText && !result && (
-              <p className="whitespace-pre-wrap text-ink-soft">{streamText}</p>
-            )}
+            {streamText && !result && <Markdown>{streamText}</Markdown>}
             {result && (
               <div className="rounded-xl border border-hairline bg-canvas p-3">
-                <p className="mb-2 whitespace-pre-wrap">{result.answer}</p>
+                <div className="mb-2">
+                  <Markdown>{result.answer}</Markdown>
+                </div>
                 <p className="text-[11px] text-ink-soft">
                   {result.stopReason} · {result.turns} turns · {result.tokens} tokens · $
                   {result.costUsd}
