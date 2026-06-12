@@ -28,11 +28,12 @@ import { nodeTypes } from "./nodes";
 
 type RunState = "idle" | "running";
 
-type LogRow = { id: number } & (
+type LogRowInput =
   | { type: "turn"; n: number; toolCalls: number; costUsd: number }
   | { type: "tool_call"; name: string; ok: boolean }
-  | { type: "error"; message: string }
-);
+  | { type: "error"; message: string };
+
+type LogRow = LogRowInput & { id: number };
 
 type RunResult = {
   answer: string;
@@ -55,9 +56,9 @@ export default function Studio() {
   const abortRef = useRef<AbortController | null>(null);
   const logSeq = useRef<number>(0);
 
-  const pushLog = useCallback((row: Omit<LogRow, "id">) => {
+  const pushLog = useCallback((row: LogRowInput) => {
     logSeq.current += 1;
-    setLogs((l) => [...l, { ...row, id: logSeq.current } as LogRow]);
+    setLogs((l) => [...l, { ...row, id: logSeq.current }]);
   }, []);
 
   useEffect(() => {
