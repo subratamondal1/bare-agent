@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,
+  devIndicators: false,
   async rewrites() {
     return [{ source: "/backend/:path*", destination: `${BACKEND_URL}/:path*` }];
   },
