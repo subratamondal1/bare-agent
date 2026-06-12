@@ -44,6 +44,17 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/bare_agent"]
 
+# Keep the published sdist lean: the library + examples + README + LICENSE only.
+# The studio (apps/), k8s manifests, the demo GIF, and tests live in the repo,
+# not in the package a user pip-installs.
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src/bare_agent",
+    "/examples",
+    "/README.md",
+    "/LICENSE",
+]
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"
