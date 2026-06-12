@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from apps.api import queue as q
+from apps.api import runner
 from fakeredis import aioredis
 
 from bare_agent import AgentLoop, Budget, LLMResponse, ToolRegistry
@@ -40,7 +41,7 @@ def _agent_with(text: str) -> AgentLoop:
 
 async def test_queue_roundtrip(monkeypatch: pytest.MonkeyPatch) -> None:
     redis = aioredis.FakeRedis()
-    monkeypatch.setattr(q, "build_agent", lambda flow: _agent_with("hello from the worker"))
+    monkeypatch.setattr(runner, "build_agent", lambda flow: _agent_with("hello from the worker"))
 
     graph: dict[str, Any] = {
         "name": "t",
@@ -55,7 +56,7 @@ async def test_queue_roundtrip(monkeypatch: pytest.MonkeyPatch) -> None:
     await asyncio.wait_for(worker, timeout=5)
 
     joined: str = "".join(frames)
-    assert "event: start" in joined
+    assert "event: agent_start" in joined
     assert "event: token" in joined
     assert "event: result" in joined
     assert "hello from the worker" in joined

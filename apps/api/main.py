@@ -12,8 +12,8 @@ from pydantic import BaseModel, Field
 
 from apps.api.catalog import catalog_listing
 from apps.api.eject import eject
-from apps.api.graph import GraphSpec, ResolvedFlow, resolve
-from apps.api.runner import inline_event_stream
+from apps.api.graph import GraphSpec, ResolvedFlow, resolve_chain
+from apps.api.runner import chain_event_stream
 from bare_agent import get_settings
 
 app: FastAPI = FastAPI(title="bare-agent studio api", version="0.0.1")
@@ -50,17 +50,17 @@ async def tools() -> list[dict[str, str]]:
 @app.post("/api/compile")
 async def compile_graph(request: CompileRequest) -> CompileResponse:
     try:
-        flow: ResolvedFlow = resolve(request.graph)
-        code: str = eject(flow)
+        chain: list[ResolvedFlow] = resolve_chain(request.graph)
+        code: str = eject(chain)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
-    return CompileResponse(filename=f"{flow.name or 'agent'}.py", code=code)
+    return CompileResponse(filename=f"{request.graph.name or 'agent'}.py", code=code)
 
 
 @app.post("/api/run")
 async def run(request: RunRequest) -> StreamingResponse:
     try:
-        flow: ResolvedFlow = resolve(request.graph)
+        chain: list[ResolvedFlow] = resolve_chain(request.graph)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
@@ -71,6 +71,6 @@ async def run(request: RunRequest) -> StreamingResponse:
         graph: dict[str, Any] = request.graph.model_dump(by_alias=True)
         stream = queued_event_stream(get_redis(), uuid4().hex, graph, request.user_input)
     else:
-        stream = inline_event_stream(flow, request.user_input)
+        stream = chain_event_stream(chain, request.user_input)
 
     return StreamingResponse(stream, media_type="text/event-stream", headers=_SSE_HEADERS)

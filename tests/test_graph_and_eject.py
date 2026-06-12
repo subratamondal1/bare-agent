@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from apps.api.catalog import build_registry, catalog_listing
 from apps.api.eject import eject
-from apps.api.graph import GraphEdge, GraphNode, GraphSpec, ResolvedFlow, resolve
+from apps.api.graph import GraphEdge, GraphNode, GraphSpec, ResolvedFlow, resolve, resolve_chain
 
 
 def _spec(*, with_tools: bool = True) -> GraphSpec:
@@ -60,8 +62,7 @@ def test_catalog_listing_shapes() -> None:
 
 
 def test_eject_generates_code_that_compiles() -> None:
-    flow: ResolvedFlow = resolve(_spec())
-    code: str = eject(flow)
+    code: str = eject(resolve_chain(_spec()))
     compile(code, "agent.py", "exec")
     assert "import litellm" in code
     assert "bare_agent" not in code
@@ -72,8 +73,7 @@ def test_eject_generates_code_that_compiles() -> None:
 
 
 def test_eject_without_tools_compiles_too() -> None:
-    flow: ResolvedFlow = resolve(_spec(with_tools=False))
-    code: str = eject(flow)
+    code: str = eject(resolve_chain(_spec(with_tools=False)))
     compile(code, "agent.py", "exec")
     assert "TOOLS: dict" in code
 
@@ -86,3 +86,40 @@ async def test_calculator_is_safe() -> None:
         await calculator(CalculatorArgs(expression="__import__('os')"))
     with pytest.raises(ValueError):
         await calculator(CalculatorArgs(expression="2 ** 9999"))
+
+
+def _two_agent_spec() -> GraphSpec:
+    nodes: list[GraphNode] = [
+        GraphNode(id="a1", type="agent", data={"model": "ollama_chat/qwen3", "label": "Drafter"}),
+        GraphNode(id="a2", type="agent", data={"model": "ollama_chat/qwen3", "label": "Reviewer"}),
+        GraphNode(id="t1", type="tool", data={"toolId": "calculator"}),
+    ]
+    edges: list[GraphEdge] = [
+        GraphEdge(id="e1", source="a1", target="a2"),
+        GraphEdge(id="e2", source="t1", target="a2"),
+    ]
+    return GraphSpec(name="chain", nodes=nodes, edges=edges)
+
+
+def test_resolve_chain_orders_agents_and_assigns_tools() -> None:
+    chain: list[ResolvedFlow] = resolve_chain(_two_agent_spec())
+    assert [f.agent.label for f in chain] == ["Drafter", "Reviewer"]
+    assert chain[0].tool_ids == []
+    assert chain[1].tool_ids == ["calculator"]
+
+
+def test_resolve_chain_rejects_a_cycle() -> None:
+    spec: GraphSpec = _two_agent_spec()
+    spec.edges.append(GraphEdge(id="e3", source="a2", target="a1"))
+    with pytest.raises(ValueError, match="cycle"):
+        resolve_chain(spec)
+
+
+def test_eject_two_agent_chain_compiles() -> None:
+    code: str = eject(resolve_chain(_two_agent_spec()))
+    namespace: dict[str, Any] = {"__name__": "ejected"}
+    exec(compile(code, "agent.py", "exec"), namespace)
+    agents: list[dict[str, Any]] = namespace["AGENTS"]
+    assert len(agents) == 2
+    assert agents[1]["tools"] == ["calculator"]
+    assert "Output of the previous step" in code

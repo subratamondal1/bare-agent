@@ -7,9 +7,9 @@ from typing import Any
 import orjson
 from redis.asyncio import Redis
 
-from apps.api.graph import GraphSpec, resolve
-from apps.api.runner import build_agent, result_payload, sse_frame
-from bare_agent import AgentEvent, AgentResult, get_logger, get_settings
+from apps.api.graph import GraphSpec, resolve_chain
+from apps.api.runner import produce_chain_events, sse_frame
+from bare_agent import get_logger, get_settings
 
 log = get_logger(__name__)
 
@@ -56,16 +56,10 @@ async def _run_one(redis: Redis, raw: bytes) -> None:
     async def publish(kind: str, data: dict[str, Any]) -> None:
         await redis.publish(channel, orjson.dumps({"kind": kind, "data": data}))
 
-    async def sink(event: AgentEvent) -> None:
-        await publish(event.kind, event.data)
-
     try:
-        flow = resolve(GraphSpec.model_validate(job["graph"]))
-        await publish("start", {"model": flow.agent.model, "tools": flow.tool_ids})
-        result: AgentResult = await build_agent(flow).run(
-            job["userInput"], on_event=sink, stream_tokens=True
-        )
-        await publish("result", result_payload(result))
+        chain = resolve_chain(GraphSpec.model_validate(job["graph"]))
+        async for kind, data in produce_chain_events(chain, job["userInput"]):
+            await publish(kind, data)
     except Exception as error:
         log.warning("queued_run_failed", error=str(error))
         await publish("error", {"message": f"{type(error).__name__}: {error}"})

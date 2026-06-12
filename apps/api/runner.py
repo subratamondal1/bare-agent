@@ -56,37 +56,64 @@ def result_payload(result: AgentResult) -> dict[str, Any]:
     }
 
 
-async def inline_event_stream(flow: ResolvedFlow, user_input: str) -> AsyncIterator[str]:
+async def _run_streaming(flow: ResolvedFlow, user_input: str) -> AsyncIterator[Any]:
     queue: asyncio.Queue[AgentEvent] = asyncio.Queue()
 
-    async def sink(event: AgentEvent) -> None:
-        await queue.put(event)
+    async def sink(event: AgentEvent, q: asyncio.Queue[AgentEvent] = queue) -> None:
+        await q.put(event)
 
     agent: AgentLoop = build_agent(flow)
     task: asyncio.Task[AgentResult] = asyncio.create_task(
         agent.run(user_input, on_event=sink, stream_tokens=True)
     )
-    yield sse_frame("start", {"model": flow.agent.model, "tools": flow.tool_ids})
-
     try:
         while True:
             get: asyncio.Task[AgentEvent] = asyncio.create_task(queue.get())
             done, _pending = await asyncio.wait({get, task}, return_when=asyncio.FIRST_COMPLETED)
             if get in done:
                 event: AgentEvent = get.result()
-                yield sse_frame(event.kind, event.data)
+                yield event.kind, event.data
                 continue
             get.cancel()
             while not queue.empty():
                 event = queue.get_nowait()
-                yield sse_frame(event.kind, event.data)
-            error: BaseException | None = task.exception()
-            if error is not None:
-                log.warning("run_failed", error=str(error))
-                yield sse_frame("error", {"message": f"{type(error).__name__}: {error}"})
-            else:
-                yield sse_frame("result", result_payload(task.result()))
+                yield event.kind, event.data
             break
     finally:
         if not task.done():
             task.cancel()
+    yield "_done", task.result()
+
+
+async def produce_chain_events(
+    chain: list[ResolvedFlow], user_input: str
+) -> AsyncIterator[tuple[str, dict[str, Any]]]:
+    last: AgentResult | None = None
+    step_input: str = user_input
+    for index, flow in enumerate(chain):
+        yield (
+            "agent_start",
+            {"index": index, "label": flow.agent.label, "model": flow.agent.model},
+        )
+        try:
+            async for kind, payload in _run_streaming(flow, step_input):
+                if kind == "_done":
+                    last = payload
+                    break
+                yield kind, payload
+        except Exception as error:
+            log.warning("chain_step_failed", index=index, error=str(error))
+            yield "error", {"message": f"{type(error).__name__}: {error}"}
+            return
+        if last is None:
+            return
+        yield "agent_result", {"index": index, **result_payload(last)}
+        step_input = f"{user_input}\n\nOutput of the previous step:\n{last.answer}"
+
+    if last is not None:
+        yield "result", result_payload(last)
+
+
+async def chain_event_stream(chain: list[ResolvedFlow], user_input: str) -> AsyncIterator[str]:
+    async for kind, data in produce_chain_events(chain, user_input):
+        yield sse_frame(kind, data)
