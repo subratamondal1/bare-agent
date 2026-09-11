@@ -12,6 +12,7 @@ from bare_agent import (
     Budget,
     LLMResponse,
     Permission,
+    Tool,
     ToolCall,
     ToolRegistry,
     ToolResult,
@@ -88,7 +89,8 @@ async def test_remote_tool_publishes_its_wire_schema_verbatim() -> None:
     reg: ToolRegistry = _remote_registry([])
     schema: dict[str, Any] = reg.schema()[0]
     assert schema["function"]["parameters"] == REMOTE_SCHEMA
-    assert reg.get("get_dish_info").is_remote is True
+    tool: Tool | None = reg.get("get_dish_info")
+    assert tool is not None and tool.is_remote is True
 
 
 async def test_remote_tool_is_not_validated_locally() -> None:
@@ -120,7 +122,8 @@ async def test_local_tool_is_still_validated_locally() -> None:
     )
     assert result.ok is False
     assert "invalid arguments" in (result.error or "")
-    assert reg.get("get_dish_info").is_remote is False
+    tool: Tool | None = reg.get("get_dish_info")
+    assert tool is not None and tool.is_remote is False
 
 
 async def test_remote_tool_still_honours_permissions() -> None:
@@ -218,7 +221,7 @@ async def test_transcript_seam_controls_the_wire_format() -> None:
     result: AgentResult = await agent.run("q")
 
     assert result.answer == "done"
-    kinds: list[str] = [m.get("type") or m.get("role") for m in result.transcript]
+    kinds: list[Any] = [m.get("type") or m.get("role") for m in result.transcript]
     assert kinds == ["user", "function_call", "function_call_output"]
     assert not any("tool_calls" in m for m in result.transcript), "no Chat-Completions shape"
 

@@ -1,6 +1,6 @@
 .PHONY: ci sync lint format format-check typecheck test compile demo web api studio worker queue-up queue-down up down help
 
-ci: sync lock-check format-check lint compile test   ## Full quality gate (run before every push)
+ci: sync lock-check format-check lint typecheck compile test   ## Full quality gate (run before every push)
 
 sync:           ## Install deps via uv
 	uv sync --all-extras
