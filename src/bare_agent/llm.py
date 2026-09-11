@@ -36,6 +36,10 @@ class LLMResponse:
     prompt_tokens: int
     completion_tokens: int
     cost_usd: float
+    # Reasoning-model summary, when the provider returns one. Separate from
+    # `content` because it is not part of the answer and must never be replayed
+    # back to the model as though it were -- it exists to be shown to a human.
+    reasoning: str | None = None
 
 
 class LLMClient:
@@ -180,12 +184,15 @@ class LLMClient:
             log.debug("cost_calc_skipped", model=self._model, error=str(error))
             cost_usd = 0.0
 
+        reasoning: Any = getattr(message, "reasoning_content", None)
+
         return LLMResponse(
             content=message.content,
             tool_calls=tool_calls,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
             cost_usd=cost_usd,
+            reasoning=reasoning if isinstance(reasoning, str) and reasoning else None,
         )
 
     async def complete_structured(
