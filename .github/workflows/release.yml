@@ -1,0 +1,51 @@
+name: release
+
+# Publishes to PyPI via Trusted Publishing (OIDC) -- there is no API token
+# anywhere in this repo, and none is needed. PyPI is configured to trust
+# exactly this workflow file, in this repository, and mints a short-lived
+# token for the run.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # required for OIDC; nothing else is granted
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Sync deps
+        run: uv sync --all-extras
+
+      # Never publish an artifact that hasn't passed the same gate as main.
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Test
+        run: uv run pytest
+
+      - name: Build
+        run: uv build
+
+      - name: Check the version is not already on PyPI
+        run: |
+          version=$(uv run python -c "import tomllib,pathlib;print(tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['version'])")
+          if curl -fsS "https://pypi.org/pypi/bare-agent/$version/json" >/dev/null 2>&1; then
+            echo "::error::bare-agent $version is already on PyPI; bump the version in pyproject.toml"
+            exit 1
+          fi
+          echo "publishing bare-agent $version"
+
+      - name: Publish
+        run: uv publish
