@@ -44,17 +44,39 @@ Approver = Callable[[ToolCall], Awaitable[bool]]
 class Tool:
     name: str
     description: str
-    args_model: type[BaseModel]
+    args_model: type[BaseModel] | None
     func: ToolFunction
     permission: Permission
+    # Set only for externally-described tools (args_model is None): the JSON Schema
+    # arrived over a wire instead of being derived from a Python class.
+    parameters: dict[str, Any] | None = None
+
+    @property
+    def is_remote(self) -> bool:
+        """Whether the tool's own implementation owns argument validation.
+
+        A locally-defined tool is validated here, against its Pydantic model.
+        A remote tool (MCP, OpenAPI, another agent) is validated by whatever is
+        on the other end -- re-validating locally would duplicate the check and,
+        worse, swallow the remote's own error response, which is often the thing
+        the caller actually needs to see.
+        """
+        return self.args_model is None
 
     def json_schema(self) -> dict[str, Any]:
+        parameters: dict[str, Any] = (
+            {"type": "object", "properties": {}}
+            if self.args_model is None
+            else self.args_model.model_json_schema()
+        )
+        if self.parameters is not None:
+            parameters = self.parameters
         return {
             "type": "function",
             "function": {
                 "name": self.name,
                 "description": self.description,
-                "parameters": self.args_model.model_json_schema(),
+                "parameters": parameters,
             },
         }
 
@@ -97,6 +119,38 @@ class ToolRegistry:
 
         return decorator
 
+    def register(
+        self,
+        *,
+        name: str,
+        description: str,
+        parameters: dict[str, Any],
+        func: ToolFunction,
+        permission: Permission = Permission.ALLOW,
+    ) -> Tool:
+        """Register a tool that is DESCRIBED somewhere else.
+
+        The `@tool()` decorator derives both the schema and the validation from a
+        Python class, which only works when the tool is defined in this process.
+        A tool reached over a protocol -- MCP, OpenAPI, another agent -- is instead
+        described by a JSON Schema that arrives at runtime, and validated by the
+        server that owns it. This is the seam for that case: hand over the schema
+        and a coroutine, and `dispatch` passes the raw argument dict straight
+        through.
+        """
+        if not description:
+            raise ValueError(f"tool {name!r} needs a description; it is what the LLM reads")
+        tool: Tool = Tool(
+            name=name,
+            description=description,
+            args_model=None,
+            func=func,
+            permission=permission,
+            parameters=parameters,
+        )
+        self._tools[name] = tool
+        return tool
+
     def names(self) -> list[str]:
         return list(self._tools)
 
@@ -118,13 +172,17 @@ class ToolRegistry:
             if not is_approved:
                 return ToolResult(call.name, ok=False, error="denied (no approval granted)")
 
-        try:
-            args: BaseModel = tool.args_model.model_validate(call.arguments)
-        except ValidationError as error:
-            return ToolResult(call.name, ok=False, error=f"invalid arguments: {error}")
+        payload: BaseModel | dict[str, Any]
+        if tool.args_model is None:
+            payload = call.arguments  # the remote end validates; see Tool.is_remote
+        else:
+            try:
+                payload = tool.args_model.model_validate(call.arguments)
+            except ValidationError as error:
+                return ToolResult(call.name, ok=False, error=f"invalid arguments: {error}")
 
         try:
-            content: Any = await tool.func(args)
+            content: Any = await tool.func(payload)
         except Exception as error:
             return ToolResult(call.name, ok=False, error=f"{type(error).__name__}: {error}")
 
