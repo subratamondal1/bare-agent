@@ -8,7 +8,7 @@
 
 ## Repo layout (monorepo — one git repo, like Argus's `frontend/`)
 
-- **`src/bare_agent/`** — the library. The whole product. `loop.py` · `registry.py` · `llm.py` · `budget.py` · `events.py` · `config.py` · `logging.py`.
+- **`src/bare_agent/`** — the library. The whole product. `loop.py` · `registry.py` · `llm.py` · `budget.py` · `transcript.py` · `events.py` · `config.py` · `logging.py`.
 - **`apps/api/`** — the studio control plane (FastAPI). Compiles a canvas graph to a chain (`graph.py` `resolve_chain`), runs it and streams SSE (`runner.py`), ejects it to a standalone script (`eject.py`), and the queue worker (`queue.py` + `worker.py`).
 - **`apps/studio/`** — the visual builder (Next.js + React Flow). Its own toolchain — see `apps/studio/AGENTS.md`.
 - **`k8s/`** — inline deploy (api + studio) and the KEDA worker plane (redis + worker).
@@ -27,17 +27,30 @@ The graph/library is a CONVENIENCE, never a CAGE.
 - You own main(). Nothing calls you. (Library, not framework.)
 - Every prompt + response is in plain sight. No metaclass magic, no hidden DAG
   executor, no god-object to subclass, no state trapped in a framework session.
-- Extensibility = COMPOSITION (pass a different llm / approver / sink), never
-  configuration-of-a-closed-framework. Seams are Python Protocols, duck-typed.
+- Extensibility = COMPOSITION (pass a different llm / tools / transcript / sink),
+  never configuration-of-a-closed-framework. Seams are Python Protocols, duck-typed.
 - You can always EJECT to plain async Python and run it with ZERO bare_agent
   dependency.
 ```
 
 If a change hides control flow or traps state inside the framework, it is wrong — revert it.
 
+### The four seams (what you pass in, rather than configure)
+
+| Seam | Protocol | Default | Swap it when |
+|---|---|---|---|
+| Model | `CompletionClient` | `LLMClient` (LiteLLM) | you talk to a provider LiteLLM doesn't cover, or you need its raw response |
+| Tools | `ToolRegistry` | `@registry.tool()` | the tool lives behind a protocol → `registry.register()` with the wire schema |
+| Messages | `Transcript` | `ChatCompletionsTranscript` | the provider isn't Chat-Completions-shaped (e.g. the Responses API, where one assistant turn is N+1 items) |
+| Events | `EventSink` | none | you want turns, reasoning, or tool calls on a UI |
+
+Governance is the one thing that is a value, not a seam: `Budget` (turns, tokens, wallclock,
+cost, and `max_identical_calls` for the cycle guard — set it to `0` to disable the guard and
+let the other axes terminate the run).
+
 ## The 8 primitives (each individually usable, not a god-object)
 
-① tool registry (`@registry.tool()` → JSON-schema → permission-gated dispatch, `registry.py`) · ② prompt assembly (the explicit `messages: list[dict]`) · ③ agent loop (`loop.py` — `AsyncExitStack` + 3-axis budget + termination + cycle-stop; a stateless reducer over `messages`) · ④ retry/fallback over LiteLLM (`llm.py`) · ⑤ state/memory (the serializable `messages` list; checkpoint it) · ⑥ HITL/permissions (`Approver`, allow/ask/deny) · ⑦ observability (`structlog` + `EventSink`) · ⑧ eval gate (golden replay — roadmap).
+① tool registry (`@registry.tool()` for local tools, `registry.register()` for protocol-backed ones → JSON-schema → permission-gated dispatch, `registry.py`) · ② prompt assembly (the explicit `messages: list[dict]`, shaped by a `Transcript`, `transcript.py`) · ③ agent loop (`loop.py` — `AsyncExitStack` + 4-axis budget + termination + cycle-stop; a stateless reducer over `messages`) · ④ retry/fallback over LiteLLM (`llm.py`) · ⑤ state/memory (the serializable `messages` list; checkpoint it) · ⑥ HITL/permissions (`Approver`, allow/ask/deny) · ⑦ observability (`structlog` + `EventSink`) · ⑧ eval gate (golden replay — roadmap).
 
 ## Model: local-first, or bring your own frontier key (no lock-in)
 
@@ -56,7 +69,7 @@ Python 3.12+ · `litellm` · Pydantic v2 · `pydantic-settings` · `structlog` �
 - **JSON**: NO stdlib `json`. Only `orjson`.
 - **Logging**: NO `print()`. Only `structlog`.
 - **Type checking**: NO mypy, NO pyright. Only `ty`.
-- **Tool args**: every tool takes exactly one Pydantic-model argument; its docstring is the LLM description.
+- **Tool args**: a tool defined in-process (`@registry.tool()`) takes exactly one Pydantic-model argument; its docstring is the LLM description. A tool that lives behind a protocol (MCP, OpenAPI, another agent) is registered with `registry.register(...)` instead — it carries the JSON Schema that arrived over the wire and is validated by the server that owns it, never re-validated locally.
 
 ## Code style
 

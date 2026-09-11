@@ -1,6 +1,6 @@
 [project]
 name = "bare-agent"
-version = "0.0.1"
+version = "0.0.2"
 description = "A framework-free agent runtime you can read, run, and leave. Own the loop, not the framework. Runs local on Ollama at $0 — or any frontier model."
 readme = "README.md"
 requires-python = ">=3.12"
