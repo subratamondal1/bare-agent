@@ -2,23 +2,20 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 import orjson
-from pydantic import BaseModel
 
 from bare_agent.budget import Budget, BudgetState, BudgetStop
 from bare_agent.events import EventSink, emit
 from bare_agent.llm import LLMResponse, TokenSink
 from bare_agent.logging import get_logger
 from bare_agent.registry import Approver, ToolCall, ToolRegistry, ToolResult
+from bare_agent.transcript import ChatCompletionsTranscript, Transcript
 
 log = get_logger(__name__)
-
-_CYCLE_LIMIT: int = 3
 
 
 class CompletionClient(Protocol):
@@ -39,24 +36,6 @@ class AgentResult:
     tokens: int
     cost_usd: float
     transcript: list[dict[str, Any]] = field(default_factory=list)
-
-
-def _result_to_text(result: ToolResult) -> str:
-    if not result.ok:
-        return orjson.dumps({"error": result.error}).decode()
-    content: Any = result.content
-    if isinstance(content, BaseModel):
-        return content.model_dump_json()
-    if isinstance(content, str):
-        return content
-    return orjson.dumps(content, default=str).decode()
-
-
-def _wrap_untrusted(result: ToolResult) -> str:
-    text: str = _result_to_text(result)
-    if not result.ok:
-        return text
-    return f"<untrusted_tool_output>\n{text}\n</untrusted_tool_output>"
 
 
 def _parse_arguments(raw: str) -> dict[str, Any]:
@@ -82,12 +61,14 @@ class AgentLoop:
         budget: Budget,
         system_prompt: str,
         approver: Approver | None = None,
+        transcript: Transcript | None = None,
     ) -> None:
         self._registry: ToolRegistry = registry
         self._llm: CompletionClient = llm
         self._budget: Budget = budget
         self._system_prompt: str = system_prompt
         self._approver: Approver | None = approver
+        self._transcript: Transcript = transcript or ChatCompletionsTranscript()
 
     async def run(
         self,
@@ -97,14 +78,10 @@ class AgentLoop:
         stream_tokens: bool = False,
     ) -> AgentResult:
         state: BudgetState = BudgetState(self._budget)
-        messages: list[dict[str, Any]] = [
-            {"role": "system", "content": self._system_prompt},
-            {"role": "user", "content": user_input},
-        ]
+        messages: list[dict[str, Any]] = self._transcript.seed(self._system_prompt, user_input)
         tools: list[dict[str, Any]] | None = self._registry.schema() or None
         answer: str = ""
         stop_reason: str = "completed"
-        seen_calls: Counter[str] = Counter()
 
         token_sink: TokenSink | None = None
         if stream_tokens and on_event is not None:
@@ -143,49 +120,30 @@ class AgentLoop:
                     tool_calls=len(response.tool_calls),
                     cost_usd=round(state.cost_usd, 4),
                 )
+                if response.reasoning:
+                    await emit(on_event, "reasoning", text=response.reasoning)
 
                 if not response.tool_calls:
                     answer = response.content or ""
                     stop_reason = "completed"
                     break
 
-                messages.append(
-                    {
-                        "role": "assistant",
-                        "content": response.content,
-                        "tool_calls": [
-                            {
-                                "id": call.id,
-                                "type": "function",
-                                "function": {"name": call.name, "arguments": call.arguments},
-                            }
-                            for call in response.tool_calls
-                        ],
-                    }
-                )
+                messages.extend(self._transcript.assistant_message(response))
 
                 cycling: bool = False
                 for call in response.tool_calls:
                     parsed: dict[str, Any] = _parse_arguments(call.arguments)
-                    signature: str = _call_signature(call.name, parsed)
-                    seen_calls[signature] += 1
                     result: ToolResult = await self._registry.dispatch(
                         ToolCall(name=call.name, arguments=parsed),
                         approver=self._approver,
                     )
                     await emit(on_event, "tool_call", name=call.name, ok=result.ok)
-                    messages.append(
-                        {
-                            "role": "tool",
-                            "tool_call_id": call.id,
-                            "content": _wrap_untrusted(result),
-                        }
-                    )
-                    if seen_calls[signature] >= _CYCLE_LIMIT:
+                    messages.append(self._transcript.tool_message(call, result))
+                    if state.record_call(_call_signature(call.name, parsed)):
                         cycling = True
 
                 if cycling:
-                    stop_reason = "cycle"
+                    stop_reason = BudgetStop.CYCLE.value
                     answer = answer or "[stopped: repeated the same tool call — likely a loop]"
                     log.warning("agent_cycle", turns=state.turns)
                     break

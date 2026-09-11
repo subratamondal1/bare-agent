@@ -16,8 +16,9 @@ from bare_agent.registry import (
     ToolRegistry,
     ToolResult,
 )
+from bare_agent.transcript import ChatCompletionsTranscript, Transcript
 
-__version__ = "0.0.1"
+__version__ = "0.0.2"
 
 __all__ = [
     "AgentEvent",
@@ -27,6 +28,7 @@ __all__ = [
     "Budget",
     "BudgetState",
     "BudgetStop",
+    "ChatCompletionsTranscript",
     "CompletionClient",
     "EventSink",
     "LLMClient",
@@ -39,6 +41,7 @@ __all__ = [
     "ToolCallRequest",
     "ToolRegistry",
     "ToolResult",
+    "Transcript",
     "__version__",
     "configure_logging",
     "emit",
