@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  A framework-free agent runtime you can read, run, and leave — a small library you<br/>
+  An agent runtime you can read, run, and leave — a small library you<br/>
   import and call, plus a visual studio that ejects to plain Python with zero dependency on us.
 </p>
 
@@ -41,7 +41,7 @@
 
 ---
 
-Most agent frameworks own your `main()`, hide control flow behind metaclasses and DAG executors, and obscure the actual prompts. `bare-agent` is the opposite: a small library — the agent loop, a tool registry, a 3-axis budget, and a LiteLLM gateway, **~600 readable lines** — that you import and call. You own the loop. Every prompt is in plain sight. You can always **eject to plain Python** and run it with **zero `bare_agent` dependency**.
+Most agent frameworks own your `main()`, hide control flow behind metaclasses and DAG executors, and obscure the actual prompts. `bare-agent` is the opposite: a small library — the agent loop, a tool registry, a budget on turns, tokens, wall-clock and cost, and a LiteLLM gateway, **~700 readable lines** — that you import and call. You own the loop. Every prompt is in plain sight. You can always **eject to plain Python** and run it with **zero `bare_agent` dependency**.
 
 On top of the library sits an optional **visual studio**: wire agents into a chain on a canvas, attach tools, **Run** and watch tokens stream live, then eject the whole flow to a self-contained `agent.py`. **Local-first** — it runs at zero cost on Ollama; OpenAI, Anthropic, and Gemini are optional drop-ins through the same loop.
 
